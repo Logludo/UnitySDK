@@ -1,0 +1,22 @@
+{
+  "name": "com.logludo.sdk",
+  "version": "1.0.0",
+  "displayName": "LogLudo Analytics",
+  "description": "Zero-dependency, privacy-first game analytics, 2D/3D SceneLytics spatial heatmaps, progression funnels, aggregators, crash recovery, and A/B experiments for Unity.",
+  "unity": "2021.3",
+  "keywords": [
+    "analytics",
+    "telemetry",
+    "privacy",
+    "heatmap",
+    "scenelytics",
+    "ab-testing",
+    "funnels"
+  ],
+  "author": {
+    "name": "LogLudo",
+    "email": "support@logludo.com",
+    "url": "https://logludo.com"
+  },
+  "documentationUrl": "https://docs.logludo.com/unity/"
+}

@@ -1,0 +1,346 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace UnityEngine
+{
+    public struct Vector2
+    {
+        public float x, y;
+        public Vector2(float x, float y) { this.x = x; this.y = y; }
+    }
+
+    public struct Vector3
+    {
+        public float x, y, z;
+        public Vector3(float x, float y, float z) { this.x = x; this.y = y; this.z = z; }
+        public static Vector3 zero => new Vector3(0f, 0f, 0f);
+        public static Vector3 operator +(Vector3 a, Vector3 b) => new Vector3(a.x + b.x, a.y + b.y, a.z + b.z);
+        public static Vector3 operator *(Vector3 a, float d) => new Vector3(a.x * d, a.y * d, a.z * d);
+    }
+
+    public struct Vector2Int
+    {
+        public int x, y;
+        public Vector2Int(int x, int y) { this.x = x; this.y = y; }
+    }
+
+    public struct Vector3Int
+    {
+        public int x, y, z;
+        public Vector3Int(int x, int y, int z) { this.x = x; this.y = y; this.z = z; }
+    }
+
+    public struct Color
+    {
+        public float r, g, b, a;
+        public Color(float r, float g, float b, float a = 1f) { this.r = r; this.g = g; this.b = b; this.a = a; }
+    }
+
+    public struct Color32
+    {
+        public byte r, g, b, a;
+        public Color32(byte r, byte g, byte b, byte a) { this.r = r; this.g = g; this.b = b; this.a = a; }
+    }
+
+    public struct Quaternion
+    {
+        public float x, y, z, w;
+        public Quaternion(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; }
+        public static Quaternion identity => new Quaternion(0f, 0f, 0f, 1f);
+        public static Quaternion Euler(float x, float y, float z) => identity;
+    }
+
+    public struct Rect
+    {
+        public Rect(float x, float y, float w, float h) {}
+    }
+
+    public struct Bounds
+    {
+        public Vector3 center;
+        public Vector3 size;
+        public Vector3 min => new Vector3(center.x - size.x * 0.5f, center.y - size.y * 0.5f, center.z - size.z * 0.5f);
+        public Vector3 max => new Vector3(center.x + size.x * 0.5f, center.y + size.y * 0.5f, center.z + size.z * 0.5f);
+        public Bounds(Vector3 center, Vector3 size) { this.center = center; this.size = size; }
+        public void Encapsulate(Bounds other) {}
+        public void Expand(Vector3 amount) { size = size + amount; }
+    }
+
+    public static class ColorUtility
+    {
+        public static string ToHtmlStringRGBA(Color c)
+        {
+            return string.Format(CultureInfo.InvariantCulture, "{0:X2}{1:X2}{2:X2}{3:X2}",
+                (byte)Mathf.Clamp(Mathf.RoundToInt(c.r * 255f), 0, 255),
+                (byte)Mathf.Clamp(Mathf.RoundToInt(c.g * 255f), 0, 255),
+                (byte)Mathf.Clamp(Mathf.RoundToInt(c.b * 255f), 0, 255),
+                (byte)Mathf.Clamp(Mathf.RoundToInt(c.a * 255f), 0, 255));
+        }
+        public static string ToHtmlStringRGBA(Color32 c) =>
+            string.Format(CultureInfo.InvariantCulture, "{0:X2}{1:X2}{2:X2}{3:X2}", c.r, c.g, c.b, c.a);
+    }
+
+    public static class Mathf
+    {
+        public static float Max(float a, float b) => a > b ? a : b;
+        public static int Max(int a, int b) => a > b ? a : b;
+        public static float Min(float a, float b) => a < b ? a : b;
+        public static int Min(int a, int b) => a < b ? a : b;
+        public static int Clamp(int v, int min, int max) => v < min ? min : (v > max ? max : v);
+        public static int RoundToInt(float f) => (int)Math.Round(f);
+        public static int CeilToInt(float f) => (int)Math.Ceiling(f);
+    }
+
+    public class Object
+    {
+        public string name = "";
+        public int GetInstanceID() => GetHashCode();
+        public static T FindObjectOfType<T>() where T : Object => null;
+        public static T[] FindObjectsOfType<T>() where T : Object => Array.Empty<T>();
+        public static void DontDestroyOnLoad(Object target) {}
+        public static void Destroy(Object obj) {}
+        public static void DestroyImmediate(Object obj) {}
+    }
+
+    public class ScriptableObject : Object
+    {
+        public static T CreateInstance<T>() where T : ScriptableObject, new() => new T();
+    }
+
+    public class Component : Object
+    {
+        public GameObject gameObject => new GameObject();
+        public Transform transform => new Transform();
+        public T GetComponent<T>() where T : class => null;
+        public T GetComponentInParent<T>() where T : class => null;
+    }
+
+    public class Transform : Component
+    {
+        public Vector3 position;
+        public Quaternion rotation;
+    }
+
+    public class GameObject : Object
+    {
+        public bool activeInHierarchy = true;
+        public Transform transform { get; } = new Transform();
+        public GameObject() {}
+        public GameObject(string name) { this.name = name; }
+        public T AddComponent<T>() where T : Component, new() => new T();
+    }
+
+    public class MonoBehaviour : Component
+    {
+        public Coroutine StartCoroutine(IEnumerator routine) => new Coroutine();
+    }
+
+    public class Coroutine {}
+    public class YieldInstruction {}
+    public sealed class WaitForEndOfFrame : YieldInstruction {}
+    public sealed class WaitForSecondsRealtime : YieldInstruction { public WaitForSecondsRealtime(float s) {} }
+    public class AsyncOperation { public bool isDone => true; }
+
+    public class Renderer : Component { public bool enabled = true; public Bounds bounds; }
+    public class SpriteRenderer : Renderer {}
+    public class MeshRenderer : Renderer {}
+    public class SkinnedMeshRenderer : Renderer {}
+    public class Canvas : Component {}
+
+    public class TerrainData { public Vector3 size; }
+    public class Terrain : Component
+    {
+        public TerrainData terrainData;
+        public static Terrain[] activeTerrains => Array.Empty<Terrain>();
+    }
+
+    public class Rigidbody : Component {}
+    public class Rigidbody2D : Component {}
+    public class Collider : Component {}
+    public class Collider2D : Component {}
+
+    public enum CameraClearFlags { Skybox, SolidColor }
+    public class Camera : Component
+    {
+        public static Camera main => null;
+        public bool enabled;
+        public bool orthographic;
+        public float orthographicSize;
+        public float aspect;
+        public float nearClipPlane;
+        public float farClipPlane;
+        public CameraClearFlags clearFlags;
+        public Color backgroundColor;
+        public int cullingMask;
+        public RenderTexture targetTexture;
+        public void Render() {}
+    }
+
+    public enum RenderTextureFormat { ARGB32 }
+    public enum TextureFormat { RGBA32 }
+    public class RenderTexture : Object
+    {
+        public static RenderTexture active;
+        public static RenderTexture GetTemporary(int w, int h, int d, RenderTextureFormat f) => new RenderTexture();
+        public static void ReleaseTemporary(RenderTexture rt) {}
+    }
+
+    public class Texture2D : Object
+    {
+        public int width = 100, height = 100;
+        public Texture2D(int w, int h, TextureFormat f, bool m) { width = w; height = h; }
+        public void ReadPixels(Rect r, int x, int y) {}
+        public void Apply(bool m) {}
+        public byte[] EncodeToPNG() => new byte[] { 137, 80, 78, 71 };
+    }
+
+    public static class ScreenCapture
+    {
+        public static Texture2D CaptureScreenshotAsTexture() => new Texture2D(100, 100, TextureFormat.RGBA32, false);
+    }
+
+    public enum KeyCode { LeftControl, RightControl, LeftCommand, RightCommand, LeftShift, RightShift, F9, F10 }
+    public static class Input { public static bool GetKey(KeyCode k) => false; }
+
+    public static class Resources
+    {
+        public static T Load<T>(string path) where T : Object => null;
+    }
+
+    public static class Time { public static float unscaledDeltaTime => 0.016f; }
+
+    public enum RuntimePlatform { WindowsPlayer, WindowsEditor, OSXPlayer, OSXEditor, LinuxPlayer, LinuxEditor, LinuxServer, Android, IPhonePlayer, WebGLPlayer, Switch, PS4, PS5, XboxOne, GameCoreXboxOne, GameCoreXboxSeries }
+    public enum LogType { Error, Assert, Warning, Log, Exception }
+
+    public static class Application
+    {
+        public static RuntimePlatform platform => RuntimePlatform.OSXEditor;
+        public static string persistentDataPath => System.IO.Path.GetTempPath();
+        public static string unityVersion => "2022.3.10f1";
+        public static string version => "1.0.0";
+        public static bool isEditor => true;
+        public delegate void LogCallback(string condition, string stackTrace, LogType type);
+        public static event LogCallback logMessageReceivedThreaded;
+        public static event Action quitting;
+        internal static void ClearShimEvents() { logMessageReceivedThreaded = null; quitting = null; }
+    }
+
+    public static class Debug
+    {
+        public static bool isDebugBuild => true;
+        public static void Log(object msg) {}
+        public static void LogWarning(object msg) {}
+    }
+
+    namespace Rendering { public enum GraphicsDeviceType { Null, Metal } }
+
+    public static class SystemInfo
+    {
+        public static Rendering.GraphicsDeviceType graphicsDeviceType => Rendering.GraphicsDeviceType.Metal;
+        public static string deviceModel => "MacBookPro";
+        public static string operatingSystem => "macOS";
+        public static string graphicsDeviceName => "Apple M3";
+        public static string processorType => "Apple Silicon";
+    }
+
+    public enum RuntimeInitializeLoadType { BeforeSceneLoad }
+
+    [AttributeUsage(AttributeTargets.Method)]
+    public sealed class RuntimeInitializeOnLoadMethodAttribute : Attribute
+    {
+        public RuntimeInitializeOnLoadMethodAttribute(RuntimeInitializeLoadType t) {}
+    }
+
+    [AttributeUsage(AttributeTargets.Class)]
+    public sealed class DisallowMultipleComponent : Attribute {}
+
+    [AttributeUsage(AttributeTargets.Class)]
+    public sealed class CreateAssetMenuAttribute : Attribute
+    {
+        public string fileName;
+        public string menuName;
+        public int order;
+    }
+
+    [AttributeUsage(AttributeTargets.Field)] public sealed class HeaderAttribute : Attribute { public HeaderAttribute(string h) {} }
+    [AttributeUsage(AttributeTargets.Field)] public sealed class TooltipAttribute : Attribute { public TooltipAttribute(string t) {} }
+    [AttributeUsage(AttributeTargets.Field)] public sealed class RangeAttribute : Attribute { public RangeAttribute(float min, float max) {} }
+}
+
+namespace UnityEngine.Networking
+{
+    public class UploadHandlerRaw { public UploadHandlerRaw(byte[] data) {} }
+    public class DownloadHandlerBuffer { public string text => ""; }
+    public sealed class UnityWebRequest : IDisposable
+    {
+        public const string kHttpVerbPOST = "POST";
+        public enum Result { InProgress, Success, ConnectionError, ProtocolError }
+        public UploadHandlerRaw uploadHandler;
+        public DownloadHandlerBuffer downloadHandler;
+        public int timeout;
+        public Result result => Result.Success;
+        public long responseCode => 200;
+        public string error => "";
+        public UnityWebRequest(string url, string method) {}
+        public static UnityWebRequest Get(string url) => new UnityWebRequest(url, "GET");
+        public void SetRequestHeader(string k, string v) {}
+        public UnityEngine.AsyncOperation SendWebRequest() => new UnityEngine.AsyncOperation();
+        public void Dispose() {}
+    }
+}
+
+namespace UnityEngine.SceneManagement
+{
+    public enum LoadSceneMode { Single }
+    public struct Scene
+    {
+        public string name => "MainScene";
+        public bool IsValid() => true;
+    }
+    public static class SceneManager
+    {
+        public static int sceneCountInBuildSettings => 1;
+        public static event Action<Scene, Scene> activeSceneChanged;
+        public static Scene GetActiveScene() => new Scene();
+        public static void LoadScene(int idx) {}
+        public static UnityEngine.AsyncOperation LoadSceneAsync(string path, LoadSceneMode mode) => new UnityEngine.AsyncOperation();
+        internal static void ClearShimEvents() { activeSceneChanged = null; }
+    }
+    public static class SceneUtility
+    {
+        public static string GetScenePathByBuildIndex(int i) => "Assets/Scenes/MainScene.unity";
+    }
+}
+
+namespace UnityEditor
+{
+    public enum MessageType { Info }
+    public enum SettingsScope { Project }
+    [AttributeUsage(AttributeTargets.Method)]
+    public sealed class MenuItemAttribute : Attribute { public MenuItemAttribute(string itemName, bool isValidateFunction = false, int priority = 0) {} }
+    [AttributeUsage(AttributeTargets.Method)]
+    public sealed class SettingsProviderAttribute : Attribute {}
+    public static class Selection { public static UnityEngine.Object activeObject; }
+    public static class EditorGUIUtility { public static void PingObject(UnityEngine.Object obj) {} }
+    public static class EditorApplication { public static bool isPlaying => false; }
+    public static class EditorUtility { public static bool DisplayDialog(string t, string m, string ok) => true; }
+    public static class EditorGUILayout { public static void HelpBox(string m, MessageType t) {} }
+    public static class GUILayout { public static bool Button(string t, params object[] opts) => false; public static object Height(float h) => null; }
+    public class Editor : UnityEngine.ScriptableObject { public static Editor CreateEditor(UnityEngine.Object obj) => new Editor(); public void OnInspectorGUI() {} }
+    public class SettingsProvider
+    {
+        public string label;
+        public Action<string> guiHandler;
+        public string[] keywords;
+        public SettingsProvider(string path, SettingsScope scope) {}
+    }
+    public static class AssetDatabase
+    {
+        public static T LoadAssetAtPath<T>(string p) where T : UnityEngine.Object => null;
+        public static void CreateAsset(UnityEngine.Object o, string p) {}
+        public static void SaveAssets() {}
+        public static void Refresh() {}
+    }
+}
