@@ -251,12 +251,21 @@ namespace LogLudo.Internal
             onDone?.Invoke(ok);
         }
 
+        private static Renderer[] FindSceneRenderers()
+        {
+#if UNITY_2022_2_OR_NEWER
+            return UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+#else
+            return UnityEngine.Object.FindObjectsOfType<Renderer>();
+#endif
+        }
+
         private static bool IsScene2D()
         {
             bool has2D = false;
             bool has3D = false;
 
-            var renderers = UnityEngine.Object.FindObjectsOfType<Renderer>();
+            var renderers = FindSceneRenderers();
             for (int i = 0; i < renderers.Length; i++)
             {
                 Renderer r = renderers[i];
@@ -287,7 +296,7 @@ namespace LogLudo.Internal
             bool hasBounds = false;
             Bounds total = new Bounds(Vector3.zero, Vector3.zero);
 
-            var renderers = UnityEngine.Object.FindObjectsOfType<Renderer>();
+            var renderers = FindSceneRenderers();
             for (int i = 0; i < renderers.Length; i++)
             {
                 Renderer r = renderers[i];
@@ -448,7 +457,7 @@ namespace LogLudo.Internal
             bool hasBounds = false;
             Bounds total = new Bounds(Vector3.zero, Vector3.zero);
 
-            var renderers = UnityEngine.Object.FindObjectsOfType<Renderer>();
+            var renderers = FindSceneRenderers();
             for (int i = 0; i < renderers.Length; i++)
             {
                 Renderer r = renderers[i];

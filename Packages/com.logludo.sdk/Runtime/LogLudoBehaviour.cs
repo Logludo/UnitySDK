@@ -73,7 +73,11 @@ namespace LogLudo
         {
             if (_instance != null) return _instance;
 
+#if UNITY_2022_2_OR_NEWER
+            LogLudoBehaviour existing = FindFirstObjectByType<LogLudoBehaviour>();
+#else
             LogLudoBehaviour existing = FindObjectOfType<LogLudoBehaviour>();
+#endif
             if (existing != null)
             {
                 _instance = existing;
@@ -557,11 +561,21 @@ namespace LogLudo
             return target != null;
         }
 
+        private static string GetObjectKey(UnityEngine.Object obj)
+        {
+            if (obj == null) return string.Empty;
+#if UNITY_6000_3_OR_NEWER
+            return obj.GetEntityId().ToString();
+#else
+            return obj.GetInstanceID().ToString(CultureInfo.InvariantCulture);
+#endif
+        }
+
         string ILogLudoHost.GetTargetKey(object target)
         {
-            if (target is Transform tr) return tr != null ? tr.GetInstanceID().ToString(CultureInfo.InvariantCulture) : string.Empty;
-            if (target is GameObject go) return go != null ? go.transform.GetInstanceID().ToString(CultureInfo.InvariantCulture) : string.Empty;
-            if (target is Component comp) return comp != null ? comp.transform.GetInstanceID().ToString(CultureInfo.InvariantCulture) : string.Empty;
+            if (target is Transform tr) return GetObjectKey(tr);
+            if (target is GameObject go) return go != null ? GetObjectKey(go.transform) : string.Empty;
+            if (target is Component comp) return comp != null ? GetObjectKey(comp.transform) : string.Empty;
             return target?.ToString() ?? string.Empty;
         }
 
