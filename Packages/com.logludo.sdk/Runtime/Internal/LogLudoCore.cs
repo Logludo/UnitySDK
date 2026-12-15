@@ -706,15 +706,30 @@ namespace LogLudo.Internal
             int start = arr.Count > MaxOfflineEvents ? arr.Count - MaxOfflineEvents : 0;
             _eventBuffer.Clear();
             _bufferRaws.Clear();
+            bool skippedStale = start > 0;
             for (int i = start; i < arr.Count; i++)
             {
                 if (arr[i] is Dictionary<string, object> item && item.ContainsKey("event_name"))
                 {
+                    string itemGid = item.TryGetValue("game_id", out object gidObj) ? gidObj?.ToString()?.Trim() ?? string.Empty : string.Empty;
+                    if (!IsValidGameId(itemGid) || (IsValidGameId(_gameId) && !string.Equals(itemGid, _gameId, StringComparison.Ordinal)))
+                    {
+                        skippedStale = true;
+                        continue;
+                    }
                     _eventBuffer.Add(item);
                     _bufferRaws.Add(string.Empty);
                 }
+                else
+                {
+                    skippedStale = true;
+                }
             }
-            _offlineDirty = _eventBuffer.Count > 0;
+            _offlineDirty = _eventBuffer.Count > 0 || skippedStale;
+            if (skippedStale)
+            {
+                SaveOffline();
+            }
         }
 
         public void SaveOffline()
@@ -2064,7 +2079,7 @@ namespace LogLudo.Internal
                 Log("info", string.Format(CultureInfo.InvariantCulture, ">> LOGLUDO: Batch Accepted! ({0})", responseCode));
                 ClearPending();
             }
-            else if (transportSuccess && responseCode >= 400 && responseCode < 500 && responseCode != 429)
+            else if (responseCode >= 400 && responseCode < 500 && responseCode != 429)
             {
                 Log("errors", string.Format(CultureInfo.InvariantCulture, ">> LOGLUDO: Permanent 4xx client error ({0}). Discarding rejected batch to prevent retry storm.", responseCode));
                 ClearPending();

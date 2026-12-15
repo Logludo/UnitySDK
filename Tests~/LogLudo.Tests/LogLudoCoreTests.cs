@@ -394,10 +394,30 @@ namespace LogLudo.Tests
             Assert.Equal(1, core.EventBufferCount);
             Assert.True(host.Storage.ContainsKey("offline"));
 
-            // Simulate permanent 400 -> discards rejected batch cleanly
+            // Simulate permanent 404 (UnityWebRequest sets transportSuccess=false on ProtocolError) -> discards rejected batch cleanly
             core.Flush(true);
-            host.LastTelemetryCallback(true, 400);
+            host.LastTelemetryCallback(false, 404);
             Assert.Equal(0, core.EventBufferCount);
+        }
+
+        [Fact]
+        public void Init_DiscardsOfflineEventsFromStaleOrDifferentGameId()
+        {
+            var host = new MockLogLudoHost();
+            host.Storage["offline"] = "[{\"game_id\":\"00000000-0000-0000-0000-000000000000\",\"event_name\":\"gameplay\"},{\"game_id\":\"__LOGLUDO_INJECT_GAME_ID_HERE__\",\"event_name\":\"gameplay\"},{\"game_id\":\"11111111-1111-4111-8111-111111111111\",\"event_name\":\"gameplay\"}]";
+            var core = new LogLudoCore(host);
+            core.Configure(new LogLudoOptions
+            {
+                GameId = "11111111-1111-4111-8111-111111111111",
+                AutoFlush = false,
+                AutoPerformance = false,
+                CaptureCrashes = false,
+            });
+            core.Init();
+
+            // Only the matching offline event + session_start should be buffered
+            Assert.Equal(2, core.EventBufferCount);
+            Assert.All(core.EventBuffer, ev => Assert.Equal("11111111-1111-4111-8111-111111111111", ev["game_id"]));
         }
 
         [Fact]
