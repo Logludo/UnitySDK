@@ -1,6 +1,6 @@
 {
   "name": "com.logludo.sdk",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "displayName": "LogLudo Analytics",
   "description": "Zero-dependency, privacy-first game analytics, 2D/3D SceneLytics spatial heatmaps, progression funnels, aggregators, crash recovery, and A/B experiments for Unity.",
   "unity": "2021.3",

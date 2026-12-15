@@ -73,7 +73,7 @@ namespace LogLudo
         {
             if (_instance != null) return _instance;
 
-#if UNITY_2022_2_OR_NEWER
+#if UNITY_2022_3_OR_NEWER
             LogLudoBehaviour existing = FindFirstObjectByType<LogLudoBehaviour>();
 #else
             LogLudoBehaviour existing = FindObjectOfType<LogLudoBehaviour>();

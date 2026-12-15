@@ -47,7 +47,7 @@ namespace LogLudo.Internal
     /// </summary>
     internal sealed class LogLudoCore
     {
-        public const string SdkVersion = "unity-1.0.0";
+        public const string SdkVersion = "unity-1.0.1";
         public const string DefaultApiUrl = "https://api.logludo.com/v0";
         public const string GameIdPlaceholder = "__LOGLUDO_INJECT_GAME_ID_HERE__";
         public const int MaxOfflineEvents = 400;

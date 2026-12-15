@@ -143,7 +143,7 @@ namespace LogLudo.Tests
 
             var pl = (Dictionary<string, object>)startEv["payload"];
             Assert.Equal("Unity", pl["sdk_engine"]);
-            Assert.Equal("unity-1.0.0", pl["sdk_version"]);
+            Assert.Equal("unity-1.0.1", pl["sdk_version"]);
             Assert.Equal("Level_1", pl["scene_name"]);
             Assert.Equal("run", pl["build_type"]);
             Assert.True(host.Storage.ContainsKey("device"));
