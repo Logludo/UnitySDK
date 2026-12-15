@@ -18,6 +18,15 @@ namespace UnityEngine
         public static Vector3 zero => new Vector3(0f, 0f, 0f);
         public static Vector3 operator +(Vector3 a, Vector3 b) => new Vector3(a.x + b.x, a.y + b.y, a.z + b.z);
         public static Vector3 operator *(Vector3 a, float d) => new Vector3(a.x * d, a.y * d, a.z * d);
+        public float sqrMagnitude => x * x + y * y + z * z;
+        public Vector3 normalized
+        {
+            get
+            {
+                float mag = (float)Math.Sqrt(sqrMagnitude);
+                return mag > 1e-5f ? new Vector3(x / mag, y / mag, z / mag) : zero;
+            }
+        }
     }
 
     public struct Vector2Int
@@ -31,6 +40,10 @@ namespace UnityEngine
         public int x, y, z;
         public Vector3Int(int x, int y, int z) { this.x = x; this.y = y; this.z = z; }
     }
+
+    public enum EventType { Repaint, Layout }
+
+    public static class GUI { public static bool enabled = true; }
 
     public struct Color
     {
@@ -141,7 +154,16 @@ namespace UnityEngine
     public class YieldInstruction {}
     public sealed class WaitForEndOfFrame : YieldInstruction {}
     public sealed class WaitForSecondsRealtime : YieldInstruction { public WaitForSecondsRealtime(float s) {} }
-    public class AsyncOperation { public bool isDone => true; }
+    public static class JsonUtility
+    {
+        public static T FromJson<T>(string json) => default;
+    }
+
+    public class AsyncOperation
+    {
+        public bool isDone => true;
+        public event Action<AsyncOperation> completed;
+    }
 
     public class Renderer : Component { public bool enabled = true; public Bounds bounds; }
     public class SpriteRenderer : Renderer {}
@@ -285,6 +307,7 @@ namespace UnityEngine.Networking
         public string error => "";
         public UnityWebRequest(string url, string method) {}
         public static UnityWebRequest Get(string url) => new UnityWebRequest(url, "GET");
+        public static string EscapeURL(string s) => Uri.EscapeDataString(s ?? "");
         public void SetRequestHeader(string k, string v) {}
         public UnityEngine.AsyncOperation SendWebRequest() => new UnityEngine.AsyncOperation();
         public void Dispose() {}
@@ -326,8 +349,44 @@ namespace UnityEditor
     public static class EditorGUIUtility { public static void PingObject(UnityEngine.Object obj) {} }
     public static class EditorApplication { public static bool isPlaying => false; }
     public static class EditorUtility { public static bool DisplayDialog(string t, string m, string ok) => true; }
-    public static class EditorGUILayout { public static void HelpBox(string m, MessageType t) {} }
-    public static class GUILayout { public static bool Button(string t, params object[] opts) => false; public static object Height(float h) => null; }
+    public static class EditorGUILayout
+    {
+        public static void HelpBox(string m, MessageType t) {}
+        public static void LabelField(string label, object style = null) {}
+        public static void LabelField(string label, string value) {}
+        public static string TextField(string label, string value) => value;
+        public static float Slider(string label, float value, float left, float right) => value;
+        public static bool Toggle(string label, bool value) => value;
+        public static UnityEngine.Vector3 Vector3Field(string label, UnityEngine.Vector3 value) => value;
+        public static void Space(float width = 6f) {}
+        public static void BeginHorizontal() {}
+        public static void EndHorizontal() {}
+    }
+    public static class EditorStyles { public static object boldLabel => null; }
+    public static class GUILayout
+    {
+        public static bool Button(string t, params object[] opts) => false;
+        public static object Height(float h) => null;
+        public static object Width(float w) => null;
+    }
+    public class EditorWindow : UnityEngine.ScriptableObject
+    {
+        public static T GetWindow<T>(string title = null) where T : EditorWindow, new() => new T();
+        public void Repaint() {}
+    }
+    public class SceneView
+    {
+        public static event Action<SceneView> duringSceneGui;
+        public static void RepaintAll() {}
+    }
+    public static class Handles
+    {
+        public delegate void CapFunction(int controlID, UnityEngine.Vector3 position, UnityEngine.Quaternion rotation, float size, UnityEngine.EventType eventType);
+        public static UnityEngine.Color color;
+        public static void SphereHandleCap(int controlID, UnityEngine.Vector3 position, UnityEngine.Quaternion rotation, float size, UnityEngine.EventType eventType) {}
+        public static bool Button(UnityEngine.Vector3 position, UnityEngine.Quaternion direction, float size, float pickSize, CapFunction capFunction) => false;
+        public static void DrawLine(UnityEngine.Vector3 p1, UnityEngine.Vector3 p2) {}
+    }
     public class Editor : UnityEngine.ScriptableObject { public static Editor CreateEditor(UnityEngine.Object obj) => new Editor(); public void OnInspectorGUI() {} }
     public class SettingsProvider
     {

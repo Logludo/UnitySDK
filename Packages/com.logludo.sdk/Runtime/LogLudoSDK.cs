@@ -199,6 +199,44 @@ namespace LogLudo
             LogLudoBehaviour.Instance?.Core.TrackPath(target.transform, maxLength, plane);
         }
 
+        /// <summary>
+        /// Tracks a 3D spatial telemetry point in Unity world space (left-handed Y-up).
+        /// Session IDs remain strictly ephemeral and in-memory per run.
+        /// </summary>
+        public static void Track3D(string eventName, Vector3 position, Vector3? lookDir = null, IDictionary<string, object> metadata = null)
+        {
+            var scenePayload = metadata != null
+                ? new Dictionary<string, object>(metadata, StringComparer.Ordinal)
+                : new Dictionary<string, object>(StringComparer.Ordinal);
+
+            scenePayload["dimension"] = "3d";
+            scenePayload["coord_system"] = "lh_y_up";
+            if (!scenePayload.ContainsKey("scene_name"))
+            {
+                scenePayload["scene_name"] = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            }
+            scenePayload["x"] = Math.Round(position.x, 3);
+            scenePayload["y"] = Math.Round(position.y, 3);
+            scenePayload["z"] = Math.Round(position.z, 3);
+
+            if (lookDir.HasValue && lookDir.Value.sqrMagnitude > 0.0001f)
+            {
+                Vector3 n = lookDir.Value.normalized;
+                scenePayload["look_dir"] = new[]
+                {
+                    Math.Round(n.x, 3),
+                    Math.Round(n.y, 3),
+                    Math.Round(n.z, 3),
+                };
+            }
+
+            SendEvent("gameplay", new Dictionary<string, object>(StringComparer.Ordinal)
+            {
+                { "action", string.IsNullOrEmpty(eventName) ? "point" : eventName },
+                { "scenelytics", scenePayload },
+            });
+        }
+
         /// <summary>Samples raw 2D coordinates under a custom string key.</summary>
         public static void SamplePath(string key, float x, float y, int maxLength = 60)
         {
