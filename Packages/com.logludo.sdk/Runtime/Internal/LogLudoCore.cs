@@ -45,11 +45,14 @@ namespace LogLudo.Internal
     /// Encapsulates device cohorts, offline queue, crash recovery, spam/dedup guards,
     /// aggregators, funnels, A/B experiments, and SceneLytics path minification.
     /// </summary>
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal sealed class LogLudoCore
     {
         public const string SdkVersion = "unity-1.0.1";
         public const string DefaultApiUrl = "https://api.logludo.com/v0";
-        public const string GameIdPlaceholder = "__LOGLUDO_INJECT_GAME_ID_HERE__";
+        public const string GameIdPlaceholder = "__LOGLUDO_" + "INJECT_GAME_ID_HERE__";
         public const int MaxOfflineEvents = 400;
         public const int MaxBatchSize = 50;
         public const int DefaultTileSize = 3000;

@@ -253,7 +253,9 @@ namespace LogLudo.Internal
 
         private static Renderer[] FindSceneRenderers()
         {
-#if UNITY_2022_3_OR_NEWER
+#if UNITY_6000_5_OR_NEWER
+            return UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude);
+#elif UNITY_2022_3_OR_NEWER
             return UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
 #else
             return UnityEngine.Object.FindObjectsOfType<Renderer>();

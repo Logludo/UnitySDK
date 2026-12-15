@@ -16,8 +16,11 @@ namespace LogLudo
     /// Persistent Unity runtime host for <see cref="LogLudoSDK"/>.
     /// Automatically bootstrapped before the first scene loads via <see cref="RuntimeInitializeOnLoadMethodAttribute"/>.
     /// </summary>
+#if UNITY_6000_5_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+#endif
     [DisallowMultipleComponent]
-    public sealed class LogLudoBehaviour : MonoBehaviour, ILogLudoHost
+    public sealed partial class LogLudoBehaviour : MonoBehaviour, ILogLudoHost
     {
         private struct PendingLogError
         {
@@ -381,7 +384,7 @@ namespace LogLudo
             StartCoroutine(DelayRoutine(timeoutMs / 1000f, onTimeout));
         }
 
-        private static IEnumerator PostJsonRoutine(string url, string jsonBody, Action<bool, int> onComplete)
+        private IEnumerator PostJsonRoutine(string url, string jsonBody, Action<bool, int> onComplete)
         {
             byte[] bodyRaw = Encoding.UTF8.GetBytes(jsonBody ?? "[]");
             using (var req = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST))
@@ -393,7 +396,16 @@ namespace LogLudo
                 yield return req.SendWebRequest();
 
                 bool ok = req.result == UnityWebRequest.Result.Success;
-                onComplete?.Invoke(ok, (int)req.responseCode);
+                int code = (int)req.responseCode;
+                if (!ok && code >= 400 && code < 500 && code != 429)
+                {
+                    string body = req.downloadHandler?.text;
+                    if (!string.IsNullOrEmpty(body))
+                    {
+                        _core?.Log("errors", string.Format(CultureInfo.InvariantCulture, ">> LOGLUDO API {0} ({1}): {2}", code, url, body));
+                    }
+                }
+                onComplete?.Invoke(ok, code);
             }
         }
 
