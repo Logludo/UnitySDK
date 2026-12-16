@@ -141,7 +141,7 @@ namespace LogLudo.Internal
         private bool _captureCrashes = true;
         private bool _autoPerformance = true;
         private int _performanceDelayMs = 10000;
-        private int _performanceIntervalMs = 0;
+        private int _performanceIntervalMs = 60000;
         private bool _captureHotkeysEnabled = true;
         private bool _captureRequireModifier = true;
         private string _capture3dMode = "topdown";
