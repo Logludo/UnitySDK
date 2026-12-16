@@ -200,6 +200,10 @@ namespace LogLudo.Internal
         private readonly Dictionary<string, bool> _experimentWarned = new Dictionary<string, bool>(StringComparer.Ordinal);
         private bool _experimentTimeoutScheduled;
         private bool _experimentsFetching;
+        private double _configuredSampleRate = 1.0;
+        private double _sessionSampleRate = 1.0;
+        private bool _isSessionSampled = true;
+        private bool _configFetching;
 
         private readonly Dictionary<string, TrackedPathEntry> _trackedPaths = new Dictionary<string, TrackedPathEntry>(StringComparer.Ordinal);
         private readonly Dictionary<string, string> _activeLinks = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -470,6 +474,9 @@ namespace LogLudo.Internal
             {
                 _gameIdWarned = false;
                 SaveDeviceData();
+                LoadCachedConfig();
+                LockSessionSampling();
+                FetchConfig();
                 FetchExperiments();
                 if (_eventBuffer.Count > 0)
                 {
@@ -533,7 +540,10 @@ namespace LogLudo.Internal
                 Log("errors", ">> LOGLUDO WARNING: game_id is not configured. Open Window -> LogLudo -> Settings or call LogLudoSDK.Configure(new LogLudoOptions { GameId = \"...\" }). Telemetry uploads are paused until configured.");
             }
 
-            // 3. Load cached experiment flags & fetch latest
+            // 3. Load cached sampling config & experiment flags, then fetch latest
+            LoadCachedConfig();
+            LockSessionSampling();
+            FetchConfig();
             LoadCachedExperiments();
             FetchExperiments();
 
@@ -1280,6 +1290,87 @@ namespace LogLudo.Internal
             return explicitDefault;
         }
 
+        private static double ClampSampleRate(double rate)
+        {
+            if (double.IsNaN(rate) || double.IsInfinity(rate) || rate <= 0.0) return 1.0;
+            if (rate > 1.0) return 1.0;
+            return Math.Max(0.001, Math.Round(rate * 10000.0) / 10000.0);
+        }
+
+        private static double HashSessionToUnit(string sessionId)
+        {
+            uint hash = 2166136261u;
+            if (!string.IsNullOrEmpty(sessionId))
+            {
+                for (int i = 0; i < sessionId.Length; i++)
+                {
+                    hash ^= (uint)sessionId[i];
+                    unchecked
+                    {
+                        hash *= 16777619u;
+                    }
+                }
+            }
+            return hash / 4294967296.0;
+        }
+
+        private void LockSessionSampling()
+        {
+            _sessionSampleRate = _configuredSampleRate;
+            _isSessionSampled = _sessionSampleRate >= 1.0 || HashSessionToUnit(SessionId) < _sessionSampleRate;
+        }
+
+        private void LoadCachedConfig()
+        {
+            string raw = _host.ReadStorage("config");
+            if (string.IsNullOrEmpty(raw)) return;
+            var parsed = LogLudoJson.DeserializeObject(raw);
+            if (parsed != null && parsed.TryGetValue("sample_rate", out object srObj) && srObj != null)
+            {
+                if (double.TryParse(srObj.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double sr))
+                {
+                    _configuredSampleRate = ClampSampleRate(sr);
+                }
+            }
+        }
+
+        private void SaveCachedConfig(double rate)
+        {
+            double clamped = ClampSampleRate(rate);
+            _configuredSampleRate = clamped;
+            _host.WriteStorage("config", LogLudoJson.Serialize(new Dictionary<string, object>(StringComparer.Ordinal)
+            {
+                { "sample_rate", clamped }
+            }));
+        }
+
+        public void FetchConfig()
+        {
+            if (!IsValidGameId(_gameId) || _configFetching) return;
+            _configFetching = true;
+            string url = string.Format(
+                CultureInfo.InvariantCulture,
+                "{0}/config?game_id={1}",
+                _apiUrl.TrimEnd('/'),
+                Uri.EscapeDataString(_gameId)
+            );
+            _host.FetchExperiments(url, (success, statusCode, body) =>
+            {
+                _configFetching = false;
+                if (success && statusCode >= 200 && statusCode < 300 && !string.IsNullOrEmpty(body))
+                {
+                    var parsed = LogLudoJson.DeserializeObject(body);
+                    if (parsed != null && parsed.TryGetValue("sample_rate", out object srObj) && srObj != null)
+                    {
+                        if (double.TryParse(srObj.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double sr))
+                        {
+                            SaveCachedConfig(sr);
+                        }
+                    }
+                }
+            });
+        }
+
         public void FetchExperiments()
         {
             if (!IsValidGameId(_gameId))
@@ -1791,6 +1882,12 @@ namespace LogLudo.Internal
                 return;
             }
 
+            bool isCriticalUnsampled = eventName == "error" || eventName == "monetization";
+            if (!isCriticalUnsampled && !_isSessionSampled)
+            {
+                return;
+            }
+
             var p = payload != null ? CloneDictionary(payload) : new Dictionary<string, object>(StringComparer.Ordinal);
             string actionStr = p.TryGetValue("action", out object actObj) && actObj != null ? actObj.ToString() : string.Empty;
             bool isFunnel = p.TryGetValue("funnel_once", out object foObj) && ToBool(foObj, false);
@@ -2014,6 +2111,7 @@ namespace LogLudo.Internal
                 { "game_version", _gameVersion },
                 { "session_id", SessionId },
                 { "event_name", eventName },
+                { "sample_rate", isCriticalUnsampled ? 1.0 : _sessionSampleRate },
                 { "payload", p },
             };
             _eventBuffer.Add(envelope);
