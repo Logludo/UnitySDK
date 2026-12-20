@@ -8,7 +8,10 @@ namespace UnityEngine
     public struct Vector2
     {
         public float x, y;
+        public static Vector2 zero => new Vector2(0f, 0f);
         public Vector2(float x, float y) { this.x = x; this.y = y; }
+        public static Vector2 operator -(Vector2 a, Vector2 b) => new Vector2(a.x - b.x, a.y - b.y);
+        public float magnitude => (float)Math.Sqrt(x * x + y * y);
     }
 
     public struct Vector3
@@ -41,13 +44,43 @@ namespace UnityEngine
         public Vector3Int(int x, int y, int z) { this.x = x; this.y = y; this.z = z; }
     }
 
-    public enum EventType { Repaint, Layout }
+    public enum EventType { Repaint, Layout, MouseDown, MouseDrag, MouseUp }
+    public enum ScaleMode { StretchToFill, ScaleToFit }
 
-    public static class GUI { public static bool enabled = true; }
+    public class Event
+    {
+        public static Event current => null;
+        public EventType type;
+        public int button;
+        public Vector2 mousePosition;
+        public void Use() {}
+    }
+
+    public static class GUIUtility { public static void RotateAroundPivot(float angle, Vector2 pivot) {} }
+
+    public static class GUI
+    {
+        public static bool enabled = true;
+        public static Color color = Color.white;
+        public static Color backgroundColor = Color.white;
+        public static object matrix = null;
+        public static bool Button(Rect r, string text) => false;
+        public static void Label(Rect r, string text) {}
+        public static string TextArea(Rect r, string text) => text;
+        public static void DrawTexture(Rect r, Texture2D tex, ScaleMode mode = ScaleMode.StretchToFill) {}
+    }
+
+    public class WWWForm
+    {
+        public void AddBinaryData(string field, byte[] data, string fileName, string mimeType) {}
+    }
 
     public struct Color
     {
         public float r, g, b, a;
+        public static Color white => new Color(1f, 1f, 1f, 1f);
+        public static Color black => new Color(0f, 0f, 0f, 1f);
+        public static Color gray => new Color(0.5f, 0.5f, 0.5f, 1f);
         public Color(float r, float g, float b, float a = 1f) { this.r = r; this.g = g; this.b = b; this.a = a; }
     }
 
@@ -67,7 +100,45 @@ namespace UnityEngine
 
     public struct Rect
     {
-        public Rect(float x, float y, float w, float h) {}
+        public float x;
+        public float y;
+        public float width;
+        public float height;
+        public float xMin => x;
+        public float yMin => y;
+        public float xMax => x + width;
+        public float yMax => y + height;
+        public Rect(float x, float y, float w, float h) { this.x = x; this.y = y; this.width = w; this.height = h; }
+        public bool Contains(Vector2 p) => p.x >= x && p.x <= xMax && p.y >= y && p.y <= yMax;
+    }
+
+    public static class Screen
+    {
+        public static int width = 1280;
+        public static int height = 720;
+    }
+
+    public class RectTransform : Transform
+    {
+        public Rect rect = new Rect(0f, 0f, 100f, 40f);
+        public void GetWorldCorners(Vector3[] fourCornersArray)
+        {
+            if (fourCornersArray == null || fourCornersArray.Length < 4) return;
+            fourCornersArray[0] = new Vector3(rect.xMin, rect.yMin, 0f);
+            fourCornersArray[1] = new Vector3(rect.xMin, rect.yMax, 0f);
+            fourCornersArray[2] = new Vector3(rect.xMax, rect.yMax, 0f);
+            fourCornersArray[3] = new Vector3(rect.xMax, rect.yMin, 0f);
+        }
+    }
+
+    public static class RectTransformUtility
+    {
+        public static bool ScreenPointToLocalPointInRectangle(RectTransform rect, Vector2 screenPoint, Camera cam, out Vector2 localPoint)
+        {
+            localPoint = screenPoint;
+            return rect != null;
+        }
+        public static Vector2 WorldToScreenPoint(Camera cam, Vector3 worldPoint) => new Vector2(worldPoint.x, worldPoint.y);
     }
 
     public struct Bounds
@@ -97,6 +168,7 @@ namespace UnityEngine
 
     public static class Mathf
     {
+        public static float Sqrt(float f) => (float)Math.Sqrt(f);
         public static float Max(float a, float b) => a > b ? a : b;
         public static int Max(int a, int b) => a > b ? a : b;
         public static float Min(float a, float b) => a < b ? a : b;
@@ -104,6 +176,9 @@ namespace UnityEngine
         public static int Clamp(int v, int min, int max) => v < min ? min : (v > max ? max : v);
         public static int RoundToInt(float f) => (int)Math.Round(f);
         public static int CeilToInt(float f) => (int)Math.Ceiling(f);
+        public static float Clamp01(float v) => v < 0f ? 0f : (v > 1f ? 1f : v);
+        public static float Atan2(float y, float x) => (float)Math.Atan2(y, x);
+        public const float Rad2Deg = 57.29578f;
     }
 
     public class Object
@@ -212,9 +287,11 @@ namespace UnityEngine
     public class Texture2D : Object
     {
         public int width = 100, height = 100;
+        public Texture2D(int w, int h) { width = w; height = h; }
         public Texture2D(int w, int h, TextureFormat f, bool m) { width = w; height = h; }
+        public void SetPixel(int x, int y, Color c) {}
         public void ReadPixels(Rect r, int x, int y) {}
-        public void Apply(bool m) {}
+        public void Apply(bool m = true) {}
         public byte[] EncodeToPNG() => new byte[] { 137, 80, 78, 71 };
     }
 
@@ -223,21 +300,31 @@ namespace UnityEngine
         public static Texture2D CaptureScreenshotAsTexture() => new Texture2D(100, 100, TextureFormat.RGBA32, false);
     }
 
-    public enum KeyCode { LeftControl, RightControl, LeftCommand, RightCommand, LeftShift, RightShift, F9, F10 }
-    public static class Input { public static bool GetKey(KeyCode k) => false; }
+    public enum KeyCode { LeftControl, RightControl, LeftCommand, RightCommand, LeftShift, RightShift, F8, F9, F10 }
+    public static class Input
+    {
+        public static bool GetKey(KeyCode k) => false;
+        public static bool GetKeyDown(KeyCode k) => false;
+    }
 
     public static class Resources
     {
         public static T Load<T>(string path) where T : Object => null;
     }
 
-    public static class Time { public static float unscaledDeltaTime => 0.016f; }
+    public static class Time
+    {
+        public static float unscaledDeltaTime => 0.016f;
+        public static float realtimeSinceStartup => 0f;
+        public static float timeScale = 1f;
+    }
 
     public enum RuntimePlatform { WindowsPlayer, WindowsEditor, OSXPlayer, OSXEditor, LinuxPlayer, LinuxEditor, LinuxServer, Android, IPhonePlayer, WebGLPlayer, Switch, PS4, PS5, XboxOne, GameCoreXboxOne, GameCoreXboxSeries }
     public enum LogType { Error, Assert, Warning, Log, Exception }
 
     public static class Application
     {
+        public static bool isMobilePlatform => false;
         public static RuntimePlatform platform => RuntimePlatform.OSXEditor;
         public static string persistentDataPath => System.IO.Path.GetTempPath();
         public static string unityVersion => "2022.3.10f1";
@@ -246,7 +333,9 @@ namespace UnityEngine
         public delegate void LogCallback(string condition, string stackTrace, LogType type);
         public static event LogCallback logMessageReceivedThreaded;
         public static event Action quitting;
-        internal static void ClearShimEvents() { logMessageReceivedThreaded = null; quitting = null; }
+        public static event Func<bool> wantsToQuit;
+        public static void Quit() {}
+        internal static void ClearShimEvents() { logMessageReceivedThreaded = null; quitting = null; wantsToQuit = null; }
     }
 
     public static class Debug
@@ -307,6 +396,7 @@ namespace UnityEngine.Networking
         public string error => "";
         public UnityWebRequest(string url, string method) {}
         public static UnityWebRequest Get(string url) => new UnityWebRequest(url, "GET");
+        public static UnityWebRequest Post(string url, WWWForm form) => new UnityWebRequest(url, "POST");
         public static string EscapeURL(string s) => Uri.EscapeDataString(s ?? "");
         public void SetRequestHeader(string k, string v) {}
         public UnityEngine.AsyncOperation SendWebRequest() => new UnityEngine.AsyncOperation();

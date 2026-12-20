@@ -4,7 +4,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
     <IsPackable>false</IsPackable>
-    <DefineConstants>$(DefineConstants);UNITY_2021_3_OR_NEWER;UNITY_EDITOR;ENABLE_LEGACY_INPUT_MANAGER</DefineConstants>
+    <DefineConstants>$(DefineConstants);UNITY_2021_3_OR_NEWER;UNITY_EDITOR;ENABLE_LEGACY_INPUT_MANAGER;UNITY_TEST_SHIM</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>

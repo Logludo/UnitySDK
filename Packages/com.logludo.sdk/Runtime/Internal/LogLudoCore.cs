@@ -209,6 +209,10 @@ namespace LogLudo.Internal
         private readonly Dictionary<string, string> _activeLinks = new Dictionary<string, string>(StringComparer.Ordinal);
         private int _linkSeq;
         private readonly Dictionary<string, AggregateEntry> _aggregates = new Dictionary<string, AggregateEntry>(StringComparer.Ordinal);
+        private string _currentUIScreen = string.Empty;
+        private readonly Dictionary<string, int> _uiScreenVisits = new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly HashSet<string> _uiImpressionsSent = new HashSet<string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, List<long>> _uiClickHistory = new Dictionary<string, List<long>>(StringComparer.Ordinal);
 
         private readonly System.Random _rng = new System.Random();
 
@@ -956,6 +960,7 @@ namespace LogLudo.Internal
             _currentSceneName = clean;
             _sceneEnterMs = nowMs;
             _scenePingSent = false;
+            LogLudoPlaylytics.Instance?.RecordScene(clean);
             _lastPerfPingMs = nowMs;
             _activeLinks.Clear();
 
@@ -1767,6 +1772,198 @@ namespace LogLudo.Internal
         }
 
         // =====================================================================
+        // SCENELYTICS UI (CROSS-PLATFORM ELEMENT-RELATIVE OFFSET TRACKING)
+        // =====================================================================
+
+        /// <summary>Sets active UI screen/overlay context and resets per-screen impression deduplication.</summary>
+        public void EnterUIScreen(string screenName)
+        {
+            if (string.IsNullOrWhiteSpace(screenName)) return;
+            string clean = screenName.Trim();
+            _currentUIScreen = clean;
+            _uiScreenVisits[clean] = _uiScreenVisits.TryGetValue(clean, out int v) ? v + 1 : 1;
+            string prefix = clean + "::";
+            _uiImpressionsSent.RemoveWhere(k => k.StartsWith(prefix, StringComparison.Ordinal));
+        }
+
+        public void ExitUIScreen(string screenName = null)
+        {
+            if (string.IsNullOrWhiteSpace(screenName) || string.Equals(_currentUIScreen, screenName.Trim(), StringComparison.Ordinal))
+            {
+                _currentUIScreen = string.Empty;
+            }
+        }
+
+        /// <summary>
+        /// Converts a local-space point inside a Unity <see cref="Rect"/> (bottom-left origin, Y-up)
+        /// into canonical Scenelytics UI normalized coordinates (top-left origin, Y-down):
+        /// (0,0)=top-left, (0.5,0.5)=center, (1,1)=bottom-right; outside [0..1]=near-miss.
+        /// </summary>
+        public static Vector2 ComputeNormalizedElementUV(Rect rect, Vector2 localPoint)
+        {
+            if (rect.width <= 0f || rect.height <= 0f)
+            {
+                return new Vector2(0.5f, 0.5f);
+            }
+            float u = (localPoint.x - rect.xMin) / rect.width;
+            // Flip Y because Unity UI local rects are bottom-up while canonical (u, v) is top-down
+            float v = 1f - ((localPoint.y - rect.yMin) / rect.height);
+            return new Vector2(u, v);
+        }
+
+        public void TrackUI(
+            string elementId,
+            float? u = null,
+            float? v = null,
+            string uiScreen = null,
+            string elementType = "button",
+            string label = null,
+            string interaction = null,
+            string inputType = null,
+            bool? hit = null,
+            float? elementW = null,
+            float? elementH = null,
+            float? viewportW = null,
+            float? viewportH = null,
+            Rect? normalizedScreenRect = null,
+            int? hoverMs = null,
+            string outcome = null,
+            IDictionary<string, object> metadata = null)
+        {
+            if (string.IsNullOrWhiteSpace(elementId)) return;
+            string cleanId = elementId.Trim();
+            string screen = !string.IsNullOrWhiteSpace(uiScreen)
+                ? uiScreen.Trim()
+                : (!string.IsNullOrWhiteSpace(_currentUIScreen) ? _currentUIScreen : _currentSceneName);
+            if (string.IsNullOrWhiteSpace(screen)) screen = "Default";
+
+            bool hasUV = u.HasValue && v.HasValue && !float.IsNaN(u.Value) && !float.IsNaN(v.Value)
+                && !float.IsInfinity(u.Value) && !float.IsInfinity(v.Value);
+            float cu = hasUV ? Math.Max(-1.5f, Math.Min(2.5f, (float)Math.Round(u.Value, 4))) : 0.5f;
+            float cv = hasUV ? Math.Max(-1.5f, Math.Min(2.5f, (float)Math.Round(v.Value, 4))) : 0.5f;
+
+            bool insideBounds = !hasUV || (cu >= 0f && cu <= 1f && cv >= 0f && cv <= 1f);
+            string resolvedInteraction = string.IsNullOrWhiteSpace(interaction)
+                ? (insideBounds ? "click" : "miss")
+                : interaction.Trim().ToLowerInvariant();
+            bool isHit = hit ?? (resolvedInteraction != "miss" && insideBounds);
+            if (resolvedInteraction == "miss") isHit = false;
+
+            int clickCount = 0;
+            if (isHit && (resolvedInteraction == "click" || resolvedInteraction == "tap"))
+            {
+                long nowMs = _host.GetTicksMs();
+                string hkey = screen + "::" + cleanId;
+                if (!_uiClickHistory.TryGetValue(hkey, out var list))
+                {
+                    list = new List<long>();
+                    _uiClickHistory[hkey] = list;
+                }
+                list.RemoveAll(t => nowMs - t > 800L);
+                list.Add(nowMs);
+                if (list.Count >= 3)
+                {
+                    resolvedInteraction = "rage_click";
+                    clickCount = list.Count;
+                }
+            }
+
+            string resolvedInput = string.IsNullOrWhiteSpace(inputType)
+                ? (resolvedInteraction == "tap" ? "touch" : (Application.isMobilePlatform ? "touch" : "mouse"))
+                : inputType.Trim().ToLowerInvariant();
+
+            var scenePayload = metadata != null
+                ? new Dictionary<string, object>(metadata, StringComparer.Ordinal)
+                : new Dictionary<string, object>(StringComparer.Ordinal);
+
+            scenePayload["dimension"] = "ui";
+            scenePayload["ui_screen"] = screen;
+            scenePayload["element_id"] = cleanId;
+            scenePayload["element_type"] = string.IsNullOrWhiteSpace(elementType) ? "button" : elementType.Trim().ToLowerInvariant();
+            scenePayload["interaction"] = resolvedInteraction;
+            scenePayload["input_type"] = resolvedInput;
+            scenePayload["hit"] = isHit;
+
+            if (!string.IsNullOrWhiteSpace(label))
+            {
+                string trimmedLabel = label.Trim();
+                scenePayload["element_label"] = trimmedLabel.Length > 64 ? trimmedLabel.Substring(0, 64) : trimmedLabel;
+            }
+            if (hasUV)
+            {
+                scenePayload["u"] = Math.Round(cu, 4);
+                scenePayload["v"] = Math.Round(cv, 4);
+            }
+            if (elementW.HasValue && elementW.Value > 0f) scenePayload["element_w"] = Math.Round(elementW.Value, 1);
+            if (elementH.HasValue && elementH.Value > 0f) scenePayload["element_h"] = Math.Round(elementH.Value, 1);
+            if (hasUV && elementW.HasValue && elementH.HasValue && elementW.Value > 0f && elementH.Value > 0f)
+            {
+                scenePayload["offset_x"] = Math.Round(cu * elementW.Value, 1);
+                scenePayload["offset_y"] = Math.Round(cv * elementH.Value, 1);
+            }
+            if (viewportW.HasValue && viewportW.Value > 0f) scenePayload["viewport_w"] = (int)Math.Round(viewportW.Value);
+            if (viewportH.HasValue && viewportH.Value > 0f) scenePayload["viewport_h"] = (int)Math.Round(viewportH.Value);
+            if (normalizedScreenRect.HasValue)
+            {
+                Rect nr = normalizedScreenRect.Value;
+                scenePayload["element_rect"] = new Dictionary<string, object>(StringComparer.Ordinal)
+                {
+                    { "x", Math.Round(nr.x, 4) },
+                    { "y", Math.Round(nr.y, 4) },
+                    { "w", Math.Round(nr.width, 4) },
+                    { "h", Math.Round(nr.height, 4) },
+                    { "normalized", true },
+                };
+            }
+            if (hoverMs.HasValue && hoverMs.Value >= 0) scenePayload["hover_ms"] = hoverMs.Value;
+            if (clickCount > 0) scenePayload["click_count"] = clickCount;
+            if (!string.IsNullOrWhiteSpace(outcome)) scenePayload["outcome"] = outcome.Trim();
+
+            SendEvent("gameplay", new Dictionary<string, object>(StringComparer.Ordinal)
+            {
+                { "action", "ui_" + resolvedInteraction },
+                { "scene_name", screen },
+                { "scenelytics", scenePayload },
+            });
+        }
+
+        public bool TrackUIImpression(
+            string elementId,
+            string uiScreen = null,
+            string elementType = "button",
+            string label = null,
+            float? elementW = null,
+            float? elementH = null,
+            Rect? normalizedScreenRect = null,
+            bool force = false)
+        {
+            if (string.IsNullOrWhiteSpace(elementId)) return false;
+            string cleanId = elementId.Trim();
+            string screen = !string.IsNullOrWhiteSpace(uiScreen)
+                ? uiScreen.Trim()
+                : (!string.IsNullOrWhiteSpace(_currentUIScreen) ? _currentUIScreen : _currentSceneName);
+            if (string.IsNullOrWhiteSpace(screen)) screen = "Default";
+
+            string dedupKey = screen + "::" + cleanId;
+            if (!force && _uiImpressionsSent.Contains(dedupKey)) return false;
+            _uiImpressionsSent.Add(dedupKey);
+
+            int visit = _uiScreenVisits.TryGetValue(screen, out int v) ? v : 1;
+            TrackUI(
+                cleanId,
+                uiScreen: screen,
+                elementType: elementType,
+                label: label,
+                interaction: "impression",
+                hit: true,
+                elementW: elementW,
+                elementH: elementH,
+                normalizedScreenRect: normalizedScreenRect,
+                metadata: new Dictionary<string, object>(StringComparer.Ordinal) { { "visit", visit } });
+            return true;
+        }
+
+        // =====================================================================
         // TELEMETRY INGESTION, SPAM GUARD, DEDUP, & BATCH FLUSHING
         // =====================================================================
 
@@ -1890,6 +2087,7 @@ namespace LogLudo.Internal
 
             var p = payload != null ? CloneDictionary(payload) : new Dictionary<string, object>(StringComparer.Ordinal);
             string actionStr = p.TryGetValue("action", out object actObj) && actObj != null ? actObj.ToString() : string.Empty;
+            LogLudoPlaylytics.Instance?.RecordEvent(string.IsNullOrEmpty(actionStr) ? eventName : actionStr, eventName);
             bool isFunnel = p.TryGetValue("funnel_once", out object foObj) && ToBool(foObj, false);
             bool isLifecycle = eventName == "session_start" || eventName == "session_end";
             bool isCritical = isLifecycle || eventName == "error" || eventName == "monetization" || isFunnel;

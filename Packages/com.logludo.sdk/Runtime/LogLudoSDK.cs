@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using LogLudo.Internal;
 
 namespace LogLudo
 {
@@ -281,6 +282,183 @@ namespace LogLudo
             LogLudoBehaviour.Instance?.Core.ClearLink(scope);
         }
 
+        /// <summary>Sets the active UI screen or overlay context and resets per-screen impression deduplication.</summary>
+        public static void EnterUIScreen(string screenName)
+        {
+            LogLudoBehaviour.Instance?.Core.EnterUIScreen(screenName);
+        }
+
+        /// <summary>Exits the active UI screen or overlay context.</summary>
+        public static void ExitUIScreen(string screenName = null)
+        {
+            LogLudoBehaviour.Instance?.Core.ExitUIScreen(screenName);
+        }
+
+        /// <summary>
+        /// Tracks an element-relative UI interaction using explicit normalized (u, v) coordinates.
+        /// (0,0)=top-left, (0.5,0.5)=center, (1,1)=bottom-right; outside [0..1]=near-miss.
+        /// </summary>
+        public static void TrackUI(
+            string elementId,
+            Vector2 uv,
+            string uiScreen = null,
+            string elementType = "button",
+            string label = null,
+            string interaction = null,
+            string inputType = null,
+            bool? hit = null,
+            int? hoverMs = null,
+            string outcome = null,
+            IDictionary<string, object> metadata = null)
+        {
+            LogLudoBehaviour.Instance?.Core.TrackUI(
+                elementId,
+                uv.x,
+                uv.y,
+                uiScreen,
+                elementType,
+                label,
+                interaction,
+                inputType,
+                hit,
+                viewportW: Screen.width,
+                viewportH: Screen.height,
+                hoverMs: hoverMs,
+                outcome: outcome,
+                metadata: metadata);
+        }
+
+        /// <summary>
+        /// Tracks an element-relative UI interaction directly from a Unity <see cref="RectTransform"/>
+        /// and screen-space pointer coordinate (works across all Canvas Scalers and aspect ratios).
+        /// </summary>
+        public static void TrackUI(
+            string elementId,
+            RectTransform rectTransform,
+            Vector2 screenPoint,
+            Camera uiCamera = null,
+            string uiScreen = null,
+            string elementType = "button",
+            string label = null,
+            string interaction = null,
+            string inputType = null,
+            int? hoverMs = null,
+            string outcome = null,
+            IDictionary<string, object> metadata = null)
+        {
+            if (rectTransform == null) return;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(rectTransform, screenPoint, uiCamera, out Vector2 localPoint))
+            {
+                return;
+            }
+            Rect rect = rectTransform.rect;
+            Vector2 uv = LogLudoCore.ComputeNormalizedElementUV(rect, localPoint);
+            Rect? normScreenRect = ComputeNormalizedScreenRect(rectTransform, uiCamera);
+
+            LogLudoBehaviour.Instance?.Core.TrackUI(
+                elementId,
+                uv.x,
+                uv.y,
+                uiScreen,
+                elementType,
+                label,
+                interaction,
+                inputType,
+                elementW: rect.width,
+                elementH: rect.height,
+                viewportW: Screen.width,
+                viewportH: Screen.height,
+                normalizedScreenRect: normScreenRect,
+                hoverMs: hoverMs,
+                outcome: outcome,
+                metadata: metadata);
+        }
+
+        /// <summary>Records a per-screen deduplicated UI element impression for CTR &amp; underutilization analytics.</summary>
+        public static bool TrackUIImpression(
+            string elementId,
+            string uiScreen = null,
+            string elementType = "button",
+            string label = null,
+            RectTransform rectTransform = null,
+            Camera uiCamera = null,
+            bool force = false)
+        {
+            var inst = LogLudoBehaviour.Instance;
+            if (inst == null) return false;
+            float? w = rectTransform != null ? rectTransform.rect.width : (float?)null;
+            float? h = rectTransform != null ? rectTransform.rect.height : (float?)null;
+            Rect? nr = rectTransform != null ? ComputeNormalizedScreenRect(rectTransform, uiCamera) : null;
+            return inst.Core.TrackUIImpression(elementId, uiScreen, elementType, label, w, h, nr, force);
+        }
+
+        /// <summary>Finds the nearest UI candidate inside <paramref name="maxMargin"/> and logs a near-miss event.</summary>
+        public static void TrackUIMiss(
+            string screenName,
+            Vector2 screenPoint,
+            IEnumerable<RectTransform> candidates,
+            Camera uiCamera = null,
+            float maxMargin = 0.5f,
+            string inputType = "")
+        {
+            if (candidates == null) return;
+            RectTransform best = null;
+            Vector2 bestUV = Vector2.zero;
+            float bestDist = float.MaxValue;
+            foreach (var rt in candidates)
+            {
+                if (rt == null || !rt.gameObject.activeInHierarchy) continue;
+                if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(rt, screenPoint, uiCamera, out Vector2 lp)) continue;
+                Rect r = rt.rect;
+                if (r.width <= 0f || r.height <= 0f) continue;
+                Vector2 uv = LogLudoCore.ComputeNormalizedElementUV(r, lp);
+                if (uv.x >= 0f && uv.x <= 1f && uv.y >= 0f && uv.y <= 1f) return;
+                float dx = uv.x < 0f ? -uv.x : (uv.x > 1f ? uv.x - 1f : 0f);
+                float dy = uv.y < 0f ? -uv.y : (uv.y > 1f ? uv.y - 1f : 0f);
+                if (dx <= maxMargin && dy <= maxMargin)
+                {
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (dist < bestDist)
+                    {
+                        bestDist = dist;
+                        best = rt;
+                        bestUV = uv;
+                    }
+                }
+            }
+            if (best != null)
+            {
+                LogLudoBehaviour.Instance?.Core.TrackUI(
+                    best.gameObject.name,
+                    bestUV.x,
+                    bestUV.y,
+                    uiScreen: screenName,
+                    interaction: "miss",
+                    inputType: string.IsNullOrEmpty(inputType) ? null : inputType,
+                    hit: false,
+                    elementW: best.rect.width,
+                    elementH: best.rect.height,
+                    viewportW: Screen.width,
+                    viewportH: Screen.height,
+                    normalizedScreenRect: ComputeNormalizedScreenRect(best, uiCamera));
+            }
+        }
+
+        private static Rect? ComputeNormalizedScreenRect(RectTransform rt, Camera uiCamera)
+        {
+            if (rt == null || Screen.width <= 0 || Screen.height <= 0) return null;
+            var corners = new Vector3[4];
+            rt.GetWorldCorners(corners);
+            Vector2 bl = RectTransformUtility.WorldToScreenPoint(uiCamera, corners[0]);
+            Vector2 tr = RectTransformUtility.WorldToScreenPoint(uiCamera, corners[2]);
+            float x = bl.x / Screen.width;
+            float w = (tr.x - bl.x) / Screen.width;
+            float y = 1f - (tr.y / Screen.height);
+            float h = (tr.y - bl.y) / Screen.height;
+            if (w <= 0f || h <= 0f) return null;
+            return new Rect(x, y, w, h);
+        }
+
         /// <summary>Captures the active 2D or 3D scene and uploads it to SceneLytics (Editor / Development builds only).</summary>
         public static bool CaptureScene(string sceneNameOverride = "")
         {
@@ -291,6 +469,35 @@ namespace LogLudo
         public static bool CaptureAllScenes()
         {
             return LogLudoBehaviour.Instance != null && LogLudoBehaviour.Instance.Capture.CaptureAllScenes();
+        }
+
+        /// <summary>Enables the in-game PlayLytics playtester overlay, freeze-frame annotations, and exit upload prompt.</summary>
+        public static LogLudoPlaylytics EnablePlaylytics(PlaylyticsOptions options = null)
+        {
+            var inst = LogLudoBehaviour.Instance;
+            if (inst == null) return null;
+            if (LogLudoPlaylytics.Instance != null) return LogLudoPlaylytics.Instance;
+            var overlay = inst.gameObject.AddComponent<LogLudoPlaylytics>();
+            overlay.Initialize(
+                inst.Core.GameId,
+                inst.Core.SessionId,
+                inst.Core.GameVersion,
+                UnityEngine.SceneManagement.SceneManager.GetActiveScene().name,
+                options
+            );
+            return overlay;
+        }
+
+        /// <summary>Opens the PlayLytics freeze-frame annotation overlay programmatically.</summary>
+        public static void OpenPlaylyticsFeedback()
+        {
+            LogLudoPlaylytics.Instance?.OpenFeedback();
+        }
+
+        /// <summary>Opens the PlayLytics final feedback & upload modal.</summary>
+        public static void FinishPlaytest()
+        {
+            LogLudoPlaylytics.Instance?.OpenFinish();
         }
     }
 }

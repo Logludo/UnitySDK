@@ -441,5 +441,56 @@ namespace LogLudo.Tests
             Assert.Equal("BossArena", exitPl["next_scene"]);
             Assert.Equal(2.5, Convert.ToDouble(exitPl["duration_seconds"]), 1);
         }
+
+        [Fact]
+        public void ScenelyticsUI_NormalizesUV_DetectsMissesRageClicksAndDedupesImpressions()
+        {
+            var rect = new Rect(-100f, -30f, 200f, 60f);
+            // Center of centered RectTransform -> (0.5, 0.5)
+            var centerUV = LogLudoCore.ComputeNormalizedElementUV(rect, new Vector2(0f, 0f));
+            Assert.Equal(0.5f, centerUV.x, 3);
+            Assert.Equal(0.5f, centerUV.y, 3);
+            // Top-left corner in Unity bottom-up coords (-100, +30) -> (0, 0) canonical top-down
+            var tlUV = LogLudoCore.ComputeNormalizedElementUV(rect, new Vector2(-100f, 30f));
+            Assert.Equal(0f, tlUV.x, 3);
+            Assert.Equal(0f, tlUV.y, 3);
+
+            var core = CreateCore(out var host, autoFlush: false);
+            core.Configure(new Dictionary<string, object> { { "dedupWindowMs", 0 } });
+            core.EnterUIScreen("MainMenu");
+
+            core.TrackUI("btn_play", u: 0.75f, v: 0.25f, elementW: 200f, elementH: 60f, inputType: "touch");
+            core.TrackUI("btn_play", u: -0.2f, v: 0.5f, elementW: 200f, elementH: 60f, inputType: "touch");
+
+            // Rage click burst (3 hits within 800ms)
+            core.TrackUI("btn_shop", u: 0.5f, v: 0.5f);
+            host.TicksMs += 150;
+            core.TrackUI("btn_shop", u: 0.52f, v: 0.48f);
+            host.TicksMs += 150;
+            core.TrackUI("btn_shop", u: 0.49f, v: 0.51f);
+
+            Assert.True(core.TrackUIImpression("btn_play"));
+            Assert.False(core.TrackUIImpression("btn_play"));
+            core.EnterUIScreen("MainMenu");
+            Assert.True(core.TrackUIImpression("btn_play"));
+
+            var uiPayloads = new List<Dictionary<string, object>>();
+            foreach (var ev in core.EventBuffer)
+            {
+                var pl = ev["payload"] as Dictionary<string, object>;
+                if (pl != null && pl.TryGetValue("scenelytics", out var scObj) && scObj is Dictionary<string, object> sc && Equals(sc["dimension"], "ui"))
+                {
+                    uiPayloads.Add(sc);
+                }
+            }
+
+            Assert.Equal(7, uiPayloads.Count);
+            Assert.Equal(true, uiPayloads[0]["hit"]);
+            Assert.Equal("click", uiPayloads[0]["interaction"]);
+            Assert.Equal(false, uiPayloads[1]["hit"]);
+            Assert.Equal("miss", uiPayloads[1]["interaction"]);
+            Assert.Equal("rage_click", uiPayloads[4]["interaction"]);
+            Assert.Equal(3, Convert.ToInt32(uiPayloads[4]["click_count"]));
+        }
     }
 }
