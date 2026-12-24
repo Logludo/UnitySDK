@@ -53,6 +53,7 @@ namespace LogLudo
         private PlaylyticsOptions _options = new PlaylyticsOptions();
 
         private string _sessionId = string.Empty;
+        private string _pairingCode = string.Empty;
         private string _uploadUrl = string.Empty;
         private string _fallbackUploadUrl = string.Empty;
         private float _startedAtRealtime;
@@ -264,6 +265,11 @@ namespace LogLudo
         private void OnGUI()
         {
             if (_finished) return;
+
+            if (!string.IsNullOrEmpty(_pairingCode))
+            {
+                GUI.Label(new Rect(12f, 10f, 120f, 22f), $"#{_pairingCode}");
+            }
 
             if (!_overlayOpen && !_finishOpen)
             {
@@ -506,6 +512,7 @@ namespace LogLudo
                     if (dict != null && dict.TryGetValue("sessionId", out var sidObj) && sidObj != null)
                     {
                         _sessionId = sidObj.ToString();
+                        if (dict.TryGetValue("pairingCode", out var pcObj) && pcObj != null) _pairingCode = pcObj.ToString();
                         if (dict.TryGetValue("uploadUrl", out var upObj) && upObj != null) _uploadUrl = upObj.ToString();
                         if (dict.TryGetValue("fallbackUploadUrl", out var fbObj) && fbObj != null) _fallbackUploadUrl = fbObj.ToString();
                     }
