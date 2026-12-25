@@ -69,5 +69,9 @@ namespace LogLudo
         [Tooltip("Default local rollout percentage (0-100) before server flags load when no explicit default is passed.")]
         [Range(0f, 100f)]
         public double defaultExperimentPercentage = 50.0;
+
+        [Header("PlayLytics™ Playtest Export")]
+        [Tooltip("When enabled for a Playtest Export, automatically displays the in-game feedback overlay (bottom-right, F8, prompt on exit).")]
+        public bool playtestMode = false;
     }
 }

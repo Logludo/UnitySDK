@@ -157,6 +157,7 @@ namespace LogLudo.Internal
         private bool? _explicitDebug;
         private string _buildType = string.Empty;
         private string _plane3d = "xz";
+        private bool _playtestMode;
         private bool _customBatchLimit;
         private bool _customFlushInterval;
 
@@ -234,6 +235,7 @@ namespace LogLudo.Internal
         internal int CaptureTileSize => _captureTileSize;
         internal bool CaptureCrashes => _captureCrashes;
         internal string Plane3d => _plane3d;
+        internal bool PlaytestMode => _playtestMode;
         internal string CurrentSceneName => _currentSceneName;
 
         internal void SetCapturingState(bool capturing)
@@ -291,6 +293,7 @@ namespace LogLudo.Internal
                 _plane3d = settings.plane3d.Trim().ToLowerInvariant();
             }
             _defaultExperimentPercentage = ClampDouble(settings.defaultExperimentPercentage, 0.0, 100.0);
+            _playtestMode = settings.playtestMode;
 
             var env = _host.DetectEnvironment();
             if (!string.IsNullOrWhiteSpace(env.AppVersion))
@@ -341,6 +344,7 @@ namespace LogLudo.Internal
             if (options.BuildType != null) _buildType = options.BuildType.Trim();
             if (options.Debug.HasValue) _explicitDebug = options.Debug.Value;
             if (!string.IsNullOrWhiteSpace(options.Plane3D)) _plane3d = options.Plane3D.Trim().ToLowerInvariant();
+            if (options.PlaytestMode.HasValue) _playtestMode = options.PlaytestMode.Value;
 
             OnPostConfigure(wasConfigured);
         }
@@ -463,6 +467,10 @@ namespace LogLudo.Internal
                     case "plane3D":
                         if (val != null && !string.IsNullOrWhiteSpace(val.ToString()))
                             _plane3d = val.ToString().Trim().ToLowerInvariant();
+                        break;
+                    case "playtest_mode":
+                    case "playtestMode":
+                        _playtestMode = ToBool(val, _playtestMode);
                         break;
                 }
             }

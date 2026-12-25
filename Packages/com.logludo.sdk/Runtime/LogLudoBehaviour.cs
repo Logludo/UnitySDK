@@ -131,6 +131,10 @@ namespace LogLudo
 
             _core.Init();
             _capture.InitializeOnBoot();
+            if (_core.PlaytestMode)
+            {
+                LogLudoSDK.EnablePlaylytics();
+            }
         }
 
         private void OnDestroy()

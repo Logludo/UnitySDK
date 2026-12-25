@@ -31,5 +31,6 @@ namespace LogLudo
         public string BuildType { get; set; }
         public bool? Debug { get; set; }
         public string Plane3D { get; set; }
+        public bool? PlaytestMode { get; set; }
     }
 }
