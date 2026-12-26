@@ -9,7 +9,7 @@ Connect your repository on **LogLudo Dashboard → Integration**. Autolytics inj
 
 ### Option 2: Embedded UPM Package (Manual)
 1. Copy `Packages/com.logludo.sdk/` into your Unity project's `Packages/` folder.
-2. Open **Window → LogLudo → Settings** (or **Edit → Project Settings → LogLudo**) and enter your **Game ID** (saved to `Assets/Resources/LogLudoSettings.asset`), or call `LogLudoSDK.Configure(new LogLudoOptions { GameId = "YOUR_GAME_ID" });` at startup.
+2. Open **Window → LogLudo → Settings** (or **Edit → Project Settings → LogLudo Analytics**) and enter your **Game ID** (saved to `Assets/Resources/LogLudoSettings.asset`), or call `LogLudoSDK.Configure(new LogLudoOptions { GameId = "YOUR_GAME_ID" });` at startup.
 
 ### Option 3: Unity Package Manager (Git URL)
 In **Window → Package Manager → + → Add package from git URL…**, enter:
@@ -50,6 +50,15 @@ public class PlayerController : MonoBehaviour
 
 - **Ctrl + Shift + F9**: Capture current 2D or 3D scene and upload tiles + manifest to SceneLytics™.
 - **Ctrl + Shift + F10**: Walk all scenes in `EditorBuildSettings` / Build Settings and capture them automatically.
+- **Window → LogLudo → SceneLytics 3D**: Overlay recorded 3D `Track3D(...)` points and sightlines inside the Unity Scene View.
+
+## Key Features
+
+- **Funnels & A/B Experiments**: `LogLudoSDK.FunnelStep()`, `FunnelDropoff()`, `Experiment()`, and `WhenExperimentsReady()`.
+- **In-Memory Aggregators**: `LogLudoSDK.AggregateAdd()` / `AggregatePop()` / `AggregateGetAll()` for high-frequency `Update()` counters.
+- **Scenelytics™ 2D, 3D & UI**: `TrackPath()`, `StartLink()` / `GetLink()` / `ClearLink()`, `Track3D()`, `LogLudoUITracker` component, `TrackUI()`, `TrackUIImpression()`, and `TrackUIMiss()`.
+- **PlayLytics™ Playtest Exports**: Set `playtestMode = true` in `LogLudoSettings.asset` (or `LogLudoOptions.PlaytestMode = true`) to auto-mount the `F8` in-game feedback overlay. Manual helpers: `EnablePlaylytics()`, `OpenPlaylyticsFeedback()`, `FinishPlaytest()`.
+- **Dynamic Sampling**: Syncs `sample_rate` from `/v0/config` into `logludo_config.json` (keeping `error` and `monetization` at `100%`).
 
 ## Running Unit Tests
 
